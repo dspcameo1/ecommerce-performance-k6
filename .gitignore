@@ -1,0 +1,13 @@
+# Dependencies & runtime artifacts
+node_modules/
+results/
+*.log
+
+# Local clone of the SUT API (kept outside versioned test repo)
+ecommerce_performance_lab_api/
+
+# OS & IDE files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

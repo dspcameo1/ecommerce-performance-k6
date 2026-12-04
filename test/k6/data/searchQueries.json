@@ -1,0 +1,102 @@
+[
+  {
+    "label": "notebooks_electronics",
+    "category": "Electronics",
+    "categoryId": 1,
+    "q": "Notebook",
+    "minPrice": 40,
+    "maxPrice": 5000,
+    "page": 1,
+    "limit": 10
+  },
+  {
+    "label": "smartphones_computers",
+    "category": "Computers",
+    "categoryId": 2,
+    "q": "Smartphone",
+    "minPrice": 40,
+    "maxPrice": 5000,
+    "page": 1,
+    "limit": 10
+  },
+  {
+    "label": "headphones_smartphones",
+    "category": "Smartphones",
+    "categoryId": 3,
+    "q": "Headphone",
+    "minPrice": 40,
+    "maxPrice": 4500,
+    "page": 1,
+    "limit": 10
+  },
+  {
+    "label": "keyboards_gaming",
+    "category": "Gaming",
+    "categoryId": 4,
+    "q": "Keyboard",
+    "minPrice": 40,
+    "maxPrice": 5000,
+    "page": 1,
+    "limit": 10
+  },
+  {
+    "label": "monitors_books",
+    "category": "Books",
+    "categoryId": 5,
+    "q": "Monitor",
+    "minPrice": 40,
+    "maxPrice": 5500,
+    "page": 1,
+    "limit": 10
+  },
+  {
+    "label": "books_home",
+    "category": "Home",
+    "categoryId": 6,
+    "q": "JavaScript",
+    "minPrice": 40,
+    "maxPrice": 5000,
+    "page": 1,
+    "limit": 10
+  },
+  {
+    "label": "chairs_sports",
+    "category": "Sports",
+    "categoryId": 7,
+    "q": "Cadeira",
+    "minPrice": 40,
+    "maxPrice": 5000,
+    "page": 1,
+    "limit": 10
+  },
+  {
+    "label": "cameras_audio",
+    "category": "Audio",
+    "categoryId": 8,
+    "q": "Camera",
+    "minPrice": 40,
+    "maxPrice": 5000,
+    "page": 1,
+    "limit": 10
+  },
+  {
+    "label": "tvs_kitchen",
+    "category": "Kitchen",
+    "categoryId": 9,
+    "q": "Smart TV",
+    "minPrice": 40,
+    "maxPrice": 5500,
+    "page": 1,
+    "limit": 10
+  },
+  {
+    "label": "shoes_fashion",
+    "category": "Fashion",
+    "categoryId": 10,
+    "q": "Running Shoes",
+    "minPrice": 40,
+    "maxPrice": 5000,
+    "page": 1,
+    "limit": 10
+  }
+]
