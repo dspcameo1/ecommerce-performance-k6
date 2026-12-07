@@ -15,6 +15,11 @@ Os scripts ficam em `test/k6/` separados por responsabilidade (configuração, m
 .
 ├── .gitignore
 ├── README.md
+├── docs/
+│   ├── k6-web-dashboard.html                # HTML exportado do k6 Web Dashboard (execução oficial)
+│   ├── relatorio-bonus-gargalos.md          # Relatório detalhado de evidências do Bônus (Markdown)
+│   ├── relatorio-bonus-gargalos.pdf         # Versão PDF do relatório de evidências do Bônus
+│   └── evidencias/                          # Prints capturados do k6 Web Dashboard
 └── test/
     └── k6/
         ├── main.js                          # Entrada principal (options, scenarios, thresholds, setup e teardown)
@@ -78,6 +83,14 @@ Na raiz deste repositório:
 ```bash
 # Execução padrão (perfil default, ~1m36s)
 k6 run test/k6/main.js
+
+# Execução exportando o HTML do k6 Web Dashboard (Linux/macOS)
+K6_WEB_DASHBOARD=true K6_WEB_DASHBOARD_EXPORT=docs/k6-web-dashboard.html k6 run test/k6/main.js
+```
+
+```powershell
+# Execução exportando o HTML do k6 Web Dashboard (PowerShell / Windows)
+$env:K6_WEB_DASHBOARD="true"; $env:K6_WEB_DASHBOARD_EXPORT="docs/k6-web-dashboard.html"; k6 run test/k6/main.js
 ```
 
 > **Sobre o resultado dos thresholds**: na execução padrão (`STRICT_SLO=true`), todos os thresholds das rotas saudáveis (`endpoint_group:healthy`, `checks{endpoint_group:healthy}`, `dropped_iterations`) passam, enquanto os thresholds dos 4 endpoints com degradação proposital (`GET /products`, `GET /search/products`, `POST /orders` e `GET /orders`) falham como esperado, fazendo o k6 encerrar com código `99`.
@@ -117,7 +130,7 @@ k6 run -e LOAD_PROFILE=stress test/k6/main.js
 | 2 | **Think Time (`sleep`)** | `test/k6/utils/helpers.js`<br>`test/k6/scenarios/closedShoppingJourney.js` | `thinkTime(multiplier)` (`helpers.js`);<br>chamadas em `runClosedShoppingJourney(data)` (`closedShoppingJourney.js`) | Pausa entre etapas da jornada de compra usando `sleep()` baseado em `ENV.THINK_TIME`, com pequena variação aleatória (±20%) para simular navegação real. |
 | 3 | **Checks (`check`)** | `test/k6/services/healthService.js`<br>`test/k6/services/authService.js`<br>`test/k6/services/usersService.js`<br>`test/k6/services/categoriesService.js`<br>`test/k6/services/productsService.js`<br>`test/k6/services/cartService.js`<br>`test/k6/services/ordersService.js` | `check(res, { ... }, params.tags)` em todas as funções de serviço (`getStatus`, `registerUser`, `loginUser`, `getAuthMe`, `getUserMe`, `updateUserMe`, `listCategories`, `getCategoryById`, `createCategory`, `listProducts`, `searchProducts`, `getProductById`, `getProductStock`, `createProduct`, `updateProduct`, `deleteProduct`, `getCart`, `addCartItem`, `updateCartItem`, `removeCartItem`, `clearCart`, `createOrder`, `listOrders`, `getOrderById`, `updateOrderStatus`) | Valida status HTTP (`200`, `201`, `204`) e campos esperados no JSON de resposta (token JWT, IDs, arrays paginados, estoque e status do pedido). As tags passadas no 3º parâmetro permitem acompanhar `checks{endpoint_group:healthy}` separadamente. |
 | 4 | **Thresholds (`thresholds`)** | `test/k6/config/thresholds.js`<br>`test/k6/main.js` | `buildThresholds()` (`thresholds.js`);<br>`options.thresholds` (`main.js`) | Define o SLO de `p(95) < 400 ms` e taxa de erro, separando por tags (`endpoint_group:healthy` vs cada rota degradada) e pelas métricas customizadas. |
-| 5 | **Geração dinâmica de dados únicos** | `test/k6/utils/dataGenerator.js`<br>`test/k6/scenarios/closedShoppingJourney.js`<br>`test/k6/scenarios/openLoadProbe.js`<br>`test/k6/main.js` | `uniqueToken()`, `generateUniqueUser()`, `generateUniqueProfileUpdate()`, `generateUniqueCategory()`, `generateUniqueProduct()` (`dataGenerator.js`) | Combina `__VU`, `__ITER`, contador sequencial local (`seq`), `Date.now()` e string aleatória para evitar colisão de e-mails únicos em `POST /auth/register` e `PATCH /users/me` (0 erros 409 em 130 cadastros). |
+| 5 | **Geração dinâmica de dados únicos** | `test/k6/utils/dataGenerator.js`<br>`test/k6/scenarios/closedShoppingJourney.js`<br>`test/k6/scenarios/openLoadProbe.js`<br>`test/k6/main.js` | `uniqueToken()`, `generateUniqueUser()`, `generateUniqueProfileUpdate()`, `generateUniqueCategory()`, `generateUniqueProduct()` (`dataGenerator.js`) | Combina `__VU`, `__ITER`, contador sequencial local (`seq`), `Date.now()` e string aleatória para evitar colisão de e-mails únicos em `POST /auth/register` e `PATCH /users/me` (0 erros 409 em 127 cadastros). |
 | 6 | **Reaproveitamento de dados (Correlação)** | `test/k6/scenarios/closedShoppingJourney.js`<br>`test/k6/scenarios/openLoadProbe.js`<br>`test/k6/main.js` | `runClosedShoppingJourney(data)` (`closedShoppingJourney.js`);<br>`ensureVuCheckoutToken()` (`openLoadProbe.js`);<br>`setup()` (`main.js`) | Reutiliza dados entre chamadas: e-mail/senha do cadastro no login; `token` JWT no header `Authorization: Bearer` das rotas protegidas; `items[0].id` de `GET /products` em `/products/:id` e `/stock`; `orderId` de `POST /orders` em `GET /orders/:id` e `PATCH /orders/:id/status`; IDs de categoria e produto no CRUD admin. |
 | 7 | **Variáveis de ambiente (`__ENV`)** | `test/k6/config/env.js`<br>`test/k6/config/thresholds.js`<br>`test/k6/utils/helpers.js`<br>`test/k6/utils/metrics.js` | Objeto `ENV`, `parseNumber()` e `parseBool()` (`env.js`) | Lê `BASE_URL`, `LOAD_PROFILE`, `THINK_TIME`, `STRICT_SLO`, `SLO_LATENCY_MS`, `ADMIN_EMAIL` e `ADMIN_PASSWORD` de `__ENV`, mantendo defaults funcionais para execução sem flags. |
 | 8 | **Data-Driven Test com `SharedArray`** | `test/k6/data/dataLoader.js`<br>`test/k6/data/searchQueries.json`<br>`test/k6/data/seededUsers.json`<br>`test/k6/scenarios/closedShoppingJourney.js`<br>`test/k6/scenarios/openLoadProbe.js` | `searchQueries = new SharedArray(...)` e `seededUsers = new SharedArray(...)` (`dataLoader.js`) | Carrega dois arquivos JSON externos no init context via `SharedArray` (`k6/data`), compartilhando a massa em memória somente-leitura entre todos os VUs (filtros de busca e contas seed para o Modelo Aberto). |
@@ -136,28 +149,32 @@ k6 run -e LOAD_PROFILE=stress test/k6/main.js
 
 ## 4. Bônus - Endpoints Problemáticos e Violação de SLO (400 ms)
 
-A bateria padrão (`k6 run test/k6/main.js`, duração `1m35.8s`, **6.320 requisições HTTP**, **4.452 iterações** e **0 `dropped_iterations`**) identificou **4 endpoints** que violam o SLO de 400 ms ou apresentam taxa elevada de erros `HTTP 503`.
+> **Entregáveis adicionais em `docs/`**:
+> - Relatório HTML do Web Dashboard: [`docs/k6-web-dashboard.html`](./docs/k6-web-dashboard.html)
+> - Documento completo de evidências do Bônus (com prints, requests, código-fonte e métricas): [`docs/relatorio-bonus-gargalos.md`](./docs/relatorio-bonus-gargalos.md) | [`docs/relatorio-bonus-gargalos.pdf`](./docs/relatorio-bonus-gargalos.pdf)
+
+A bateria padrão (`2026-12-07 13:18:46`, duração `1m35.8s`, **6.273 requisições HTTP**, **4.450 iterações** e **0 `dropped_iterations`**) identificou **4 endpoints** que violam o SLO de 400 ms ou apresentam taxa elevada de erros `HTTP 503`.
 
 ### 4.1 Comparativo de Resultados por Endpoint
 
 | Endpoint / Grupo | Métrica | Avg | Med | p(90) | p(95) | Max | Erros | Status Codes | Resultado vs SLO |
 |---|---|---:|---:|---:|---:|---:|---:|---|---|
-| **`GET /products`** | `endpoint_get_products_duration` | 1.651,75 ms | 2.501,70 ms | 2.507,59 ms | **2.509,85 ms** | 2.551,23 ms | 0,00% (0/945) | `200` (945) | **Falha SLO latência** (86,03% > 400 ms) |
-| **`GET /search/products`** | `endpoint_get_search_products_duration` | 1.663,54 ms | 2.002,81 ms | 2.009,73 ms | **2.012,89 ms** | 2.055,47 ms | 0,00% (0/945) | `200` (945) | **Falha SLO latência** (82,43% > 400 ms) |
-| **`POST /orders`** | `endpoint_post_orders_duration` / `post_orders_error_rate` | 61,69 ms | 55,70 ms | 74,25 ms | 91,65 ms | 282,09 ms | **91,03% (660/725)** | `201` (65), `503` (660) | **Falha SLO erros** |
-| **`GET /orders`** | `endpoint_get_orders_duration` / `get_orders_error_rate` | 56,39 ms | 54,43 ms | 62,13 ms | 66,91 ms | 88,13 ms | **49,65% (360/725)** | `200` (365), `503` (360) | **Falha SLO erros** |
-| **Consolidado Saudáveis (`endpoint_group:healthy`)** | `healthy_endpoint_duration` | 10,80 ms | 1,23 ms | 28,08 ms | **52,51 ms** | 432,33 ms | **0,00% (0/2.980)** | `200`/`201`/`204` | **OK** (0,06% > 400 ms) |
-| `POST /auth/register` | `endpoint_post_auth_register_duration` | 74,79 ms | 31,21 ms | 184,43 ms | 296,62 ms | 432,33 ms | 0,00% (0/130) | `201` (130) | OK em p(95); p(99)=402,50 ms (`bcryptjs`) |
-| `POST /auth/login` | `endpoint_post_auth_login_duration` | 40,83 ms | 26,45 ms | 100,83 ms | 174,47 ms | 258,04 ms | 0,00% (0/226) | `200` (226) | OK |
-| `GET /status` | `endpoint_get_status_duration` | 8,70 ms | 0,92 ms | 20,75 ms | 39,43 ms | 182,34 ms | 0,00% (0/330) | `200` (330) | OK |
-| Carrinho (`/cart*`) | `endpoint_cart_operations_duration` | 6,93 ms | 1,45 ms | 8,82 ms | 33,29 ms | 182,34 ms | 0,00% (0/773) | `200`/`201`/`204` | OK |
-| `GET /auth/me` | `endpoint_get_auth_me_duration` | 3,95 ms | 1,23 ms | 2,76 ms | 24,81 ms | 87,26 ms | 0,00% (0/151) | `200` (151) | OK |
-| Categorias (`/categories*`) | `endpoint_categories_duration` | 4,82 ms | 0,88 ms | 1,85 ms | 16,95 ms | 153,35 ms | 0,00% (0/419) | `200`/`201` | OK |
-| CRUD Admin Produtos (`POST`/`PATCH`/`DELETE /products*`) | `endpoint_admin_product_crud_duration` | 3,01 ms | 1,79 ms | 3,27 ms | 4,26 ms | 31,52 ms | 0,00% (0/74) | `200`/`201`/`204` | OK |
-| Perfil (`GET`/`PATCH /users/me`) | `endpoint_users_me_duration` | 2,61 ms | 1,29 ms | 2,40 ms | 3,97 ms | 48,60 ms | 0,00% (0/216) | `200` (216) | OK |
-| `GET /products/:id` | `endpoint_get_product_detail_duration` | 3,06 ms | 1,06 ms | 1,72 ms | 2,79 ms | 96,79 ms | 0,00% (0/328) | `200` (328) | OK |
-| `GET /products/:id/stock` | `endpoint_get_product_stock_duration` | 1,82 ms | 1,06 ms | 1,72 ms | 2,66 ms | 55,72 ms | 0,00% (0/323) | `200` (323) | OK |
-| `GET /orders/:id` e `PATCH /orders/:id/status` | `endpoint_order_detail_status_duration` | 1,43 ms | 1,43 ms | 1,69 ms | 1,85 ms | 2,01 ms | 0,00% (0/10) | `200` (10) | OK |
+| **`GET /products`** | `endpoint_get_products_duration` | 1.543,21 ms | 823,60 ms | 2.506,60 ms | **2.507,91 ms** | 2.544,72 ms | 0,00% (0/943) | `200` (943) | **Falha SLO latência** (85,79% > 400 ms) |
+| **`GET /search/products`** | `endpoint_get_search_products_duration` | 1.647,97 ms | 2.002,64 ms | 2.009,50 ms | **2.013,19 ms** | 2.042,01 ms | 0,00% (0/943) | `200` (943) | **Falha SLO latência** (81,65% > 400 ms) |
+| **`POST /orders`** | `endpoint_post_orders_duration` / `post_orders_error_rate` | 60,34 ms | 55,47 ms | 72,52 ms | 82,16 ms | 201,57 ms | **91,00% (658/723)** | `201` (65), `503` (658) | **Falha SLO erros** |
+| **`GET /orders`** | `endpoint_get_orders_duration` / `get_orders_error_rate` | 55,96 ms | 54,42 ms | 61,65 ms | 65,02 ms | 89,87 ms | **49,79% (360/723)** | `200` (363), `503` (360) | **Falha SLO erros** |
+| **Consolidado Saudáveis (`endpoint_group:healthy`)** | `healthy_endpoint_duration` | 7,26 ms | 1,13 ms | 24,84 ms | **35,67 ms** | 318,08 ms | **0,00% (0/2.941)** | `200`/`201`/`204` | **OK** (0,00% > 400 ms) |
+| `POST /auth/register` | `endpoint_post_auth_register_duration` | 52,79 ms | 28,05 ms | 96,48 ms | 193,85 ms | 318,08 ms | 0,00% (0/127) | `201` (127) | OK (custo `bcryptjs` rounds=8) |
+| `POST /auth/login` | `endpoint_post_auth_login_duration` | 29,30 ms | 24,42 ms | 54,68 ms | 72,59 ms | 195,60 ms | 0,00% (0/223) | `200` (223) | OK |
+| `GET /status` | `endpoint_get_status_duration` | 5,20 ms | 0,83 ms | 14,32 ms | 28,94 ms | 141,19 ms | 0,00% (0/328) | `200` (328) | OK |
+| Carrinho (`/cart*`) | `endpoint_cart_operations_duration` | 4,87 ms | 1,40 ms | 5,90 ms | 27,66 ms | 126,50 ms | 0,00% (0/762) | `200`/`201`/`204` | OK |
+| `GET /auth/me` | `endpoint_get_auth_me_duration` | 2,61 ms | 1,20 ms | 2,11 ms | 5,91 ms | 61,39 ms | 0,00% (0/149) | `200` (149) | OK |
+| CRUD Admin Produtos (`POST`/`PATCH`/`DELETE /products*`) | `endpoint_admin_product_crud_duration` | 2,87 ms | 1,64 ms | 2,47 ms | 4,63 ms | 29,77 ms | 0,00% (0/71) | `200`/`201`/`204` | OK |
+| Perfil (`GET`/`PATCH /users/me`) | `endpoint_users_me_duration` | 2,08 ms | 1,31 ms | 2,11 ms | 2,77 ms | 34,09 ms | 0,00% (0/212) | `200` (212) | OK |
+| Categorias (`/categories*`) | `endpoint_categories_duration` | 2,21 ms | 0,85 ms | 1,57 ms | 2,48 ms | 109,56 ms | 0,00% (0/414) | `200`/`201` | OK |
+| `GET /orders/:id` e `PATCH /orders/:id/status` | `endpoint_order_detail_status_duration` | 1,68 ms | 1,54 ms | 2,22 ms | 2,35 ms | 2,47 ms | 0,00% (0/8) | `200` (8) | OK |
+| `GET /products/:id` | `endpoint_get_product_detail_duration` | 1,27 ms | 1,05 ms | 1,48 ms | 1,79 ms | 44,76 ms | 0,00% (0/326) | `200` (326) | OK |
+| `GET /products/:id/stock` | `endpoint_get_product_stock_duration` | 1,02 ms | 0,99 ms | 1,45 ms | 1,63 ms | 2,82 ms | 0,00% (0/321) | `200` (321) | OK |
 
 ### 4.2 Trecho do Output do k6 (`k6 run test/k6/main.js`)
 
@@ -177,17 +194,17 @@ A bateria padrão (`k6 run test/k6/main.js`, duração `1m35.8s`, **6.320 requis
     ✗ 'p(95)<400' p(95)=2.01s
 
     get_orders_error_rate
-    ✗ 'rate<0.05' rate=49.65%
+    ✗ 'rate<0.05' rate=49.79%
 
     healthy_endpoint_duration
-    ✓ 'p(95)<400' p(95)=52.5ms
+    ✓ 'p(95)<400' p(95)=35.66ms
 
     healthy_slo_400ms_violation_rate
-    ✓ 'rate<0.05' rate=0.06%
+    ✓ 'rate<0.05' rate=0.00%
 
     http_req_duration{endpoint_group:healthy}
-    ✓ 'p(95)<400' p(95)=52.5ms
-    ✓ 'p(99)<600' p(99)=163.34ms
+    ✓ 'p(95)<400' p(95)=35.66ms
+    ✓ 'p(99)<600' p(99)=94.07ms
 
     http_req_duration{endpoint:GET /products}
     ✗ 'p(95)<400' p(95)=2.5s
@@ -199,43 +216,43 @@ A bateria padrão (`k6 run test/k6/main.js`, duração `1m35.8s`, **6.320 requis
     ✓ 'rate<0.01' rate=0.00%
 
     http_req_failed{endpoint:GET /orders}
-    ✗ 'rate<0.05' rate=49.65%
+    ✗ 'rate<0.05' rate=49.79%
 
     http_req_failed{endpoint:POST /orders}
-    ✗ 'rate<0.05' rate=91.03%
+    ✗ 'rate<0.05' rate=91.00%
 
     post_orders_error_rate
-    ✗ 'rate<0.05' rate=91.03%
+    ✗ 'rate<0.05' rate=91.00%
 
   █ TOTAL RESULTS
 
     CUSTOM
-    endpoint_get_orders_duration.............: avg=56.39ms  min=50.05ms  med=54.42ms max=88.13ms  p(90)=62.12ms  p(95)=66.91ms  p(99)=81.93ms
-    endpoint_get_products_duration...........: avg=1.65s    min=51.27ms  med=2.5s    max=2.55s    p(90)=2.5s     p(95)=2.5s     p(99)=2.52s
-    endpoint_get_search_products_duration....: avg=1.66s    min=50.51ms  med=2s      max=2.05s    p(90)=2s       p(95)=2.01s    p(99)=2.03s
-    endpoint_post_orders_duration............: avg=61.68ms  min=50.2ms   med=55.7ms  max=282.08ms p(90)=74.24ms  p(95)=91.64ms  p(99)=151.35ms
-    get_orders_error_rate....................: 49.65% 360 out of 725
-    get_products_slo_violation_rate..........: 86.03% 813 out of 945
-    get_search_products_slo_violation_rate...: 82.43% 779 out of 945
-    healthy_endpoint_duration................: avg=10.79ms  min=0s       med=1.23ms  max=432.32ms p(90)=28.08ms  p(95)=52.5ms   p(99)=163.34ms
-    healthy_slo_400ms_violation_rate.........: 0.06%  2 out of 2980
-    orders_created_total.....................: 65     0.678471/s
-    orders_get_200_total.....................: 365    3.809878/s
-    orders_get_503_total.....................: 360    3.757688/s
-    orders_post_503_total....................: 660    6.889095/s
-    post_orders_error_rate...................: 91.03% 660 out of 725
+    endpoint_get_orders_duration.............: avg=55.96ms  min=49.87ms  med=54.42ms  max=89.86ms  p(90)=61.64ms p(95)=65.02ms  p(99)=74.79ms
+    endpoint_get_products_duration...........: avg=1.54s    min=50.8ms   med=823.59ms max=2.54s    p(90)=2.5s    p(95)=2.5s     p(99)=2.51s
+    endpoint_get_search_products_duration....: avg=1.64s    min=50.07ms  med=2s       max=2.04s    p(90)=2s      p(95)=2.01s    p(99)=2.02s
+    endpoint_post_orders_duration............: avg=60.33ms  min=50.23ms  med=55.47ms  max=201.57ms p(90)=72.52ms p(95)=82.16ms  p(99)=122.13ms
+    get_orders_error_rate....................: 49.79% 360 out of 723
+    get_products_slo_violation_rate..........: 85.79% 809 out of 943
+    get_search_products_slo_violation_rate...: 81.65% 770 out of 943
+    healthy_endpoint_duration................: avg=7.25ms   min=0s       med=1.13ms   max=318.07ms p(90)=24.83ms p(95)=35.66ms  p(99)=94.07ms
+    healthy_slo_400ms_violation_rate.........: 0.00%  0 out of 2941
+    orders_created_total.....................: 65     0.678337/s
+    orders_get_200_total.....................: 363    3.788249/s
+    orders_get_503_total.....................: 360    3.756942/s
+    orders_post_503_total....................: 658    6.866854/s
+    post_orders_error_rate...................: 91.00% 658 out of 723
 
     HTTP
-    http_req_failed..........................: 16.13% 1020 out of 6320
-      { endpoint_group:healthy }.............: 0.00%  0 out of 2980
-      { endpoint:GET /orders }...............: 49.65% 360 out of 725
-      { endpoint:POST /orders }..............: 91.03% 660 out of 725
-    http_reqs................................: 6320   65.968305/s
+    http_req_failed..........................: 16.22% 1018 out of 6273
+      { endpoint_group:healthy }.............: 0.00%  0 out of 2941
+      { endpoint:GET /orders }...............: 49.79% 360 out of 723
+      { endpoint:POST /orders }..............: 91.00% 658 out of 723
+    http_reqs................................: 6273   65.464706/s
 
     EXECUTION
     dropped_iterations.......................: 0      0/s
-    iterations...............................: 4452   46.470078/s
-    vus......................................: 0      min=0            max=126
+    iterations...............................: 4450   46.439972/s
+    vus......................................: 0      min=0            max=127
 ```
 
 ### 4.3 Diagnóstico de Causa Raiz (Código-fonte da API)
@@ -243,22 +260,22 @@ A bateria padrão (`k6 run test/k6/main.js`, duração `1m35.8s`, **6.320 requis
 A API registra todas as requisições no middleware `src/middlewares/requestRate.js` via `src/services/requestRateMonitor.js` (`getRequestsPerSecond()`, janela deslizante de 1 segundo). Quatro handlers em `src/app.js` aplicam os perfis de `src/utils/performance.js` (`applyProfile`):
 
 1. **`GET /products` - Latência gradual acima de 400 ms**
-   - **Métricas**: `avg=1.651,75 ms`, `med=2.501,70 ms`, `p(90)=2.507,59 ms`, `p(95)=2.509,85 ms`, `max=2.551,23 ms`, `0%` de erro (`945x 200`), com `86,03%` (813/945) acima de 400 ms.
+   - **Métricas**: `avg=1.543,21 ms`, `med=823,60 ms`, `p(90)=2.506,60 ms`, `p(95)=2.507,91 ms`, `max=2.544,72 ms`, `0%` de erro (`943x 200`), com `85,79%` (809/943) acima de 400 ms.
    - **Causa raiz**: `src/app.js` (linha 39) chama `applyProfile('gradual-latency')`. Em `src/utils/performance.js` (linha 5), o delay sobe por faixas de RPS global: `50 ms` (`<=30 req/s`), `200 ms` (`<=60 req/s`), `800 ms` (`<=100 req/s`) e `2.500 ms` (`>100 req/s`). Além disso, `filterProducts()` faz filtragem linear sobre os 5.000 produtos em memória.
 
 2. **`GET /search/products` - Queda abrupta de latência (> 400 ms)**
-   - **Métricas**: `avg=1.663,54 ms`, `med=2.002,81 ms`, `p(90)=2.009,73 ms`, `p(95)=2.012,89 ms`, `max=2.055,47 ms`, `0%` de erro (`945x 200`), com `82,43%` (779/945) acima de 400 ms.
+   - **Métricas**: `avg=1.647,97 ms`, `med=2.002,64 ms`, `p(90)=2.009,50 ms`, `p(95)=2.013,19 ms`, `max=2.042,01 ms`, `0%` de erro (`943x 200`), com `81,65%` (770/943) acima de 400 ms.
    - **Causa raiz**: `src/app.js` (linha 45) chama `applyProfile('abrupt-latency')`. Em `src/utils/performance.js` (linha 6), o tempo fica em `50 ms` até `60 req/s` e salta direto para `2.000 ms` acima de `60 req/s`. Também executa busca textual linear em `filterProducts()`.
 
 3. **`POST /orders` - Erros HTTP 503 abruptos**
-   - **Métricas**: `avg=61,69 ms`, `p(95)=91,65 ms`, **erro de `91,03%`** (`660x HTTP 503` contra apenas `65x HTTP 201`).
-   - **Causa raiz**: `src/app.js` (linha 51) chama `applyProfile('abrupt-errors')` antes de processar o carrinho. Em `src/utils/performance.js` (linhas 8 e 10), ao passar de `10 req/s` globais, a chance de retornar `HTTP 503 ("Falha temporária ao processar a solicitação")` sobe de `0%` para `90%`. No cenário fechado, isso derrubou a conclusão ponta a ponta (`business_flow_success_rate = 7,69%`).
+   - **Métricas**: `avg=60,34 ms`, `p(95)=82,16 ms`, **erro de `91,00%`** (`658x HTTP 503` contra apenas `65x HTTP 201`).
+   - **Causa raiz**: `src/app.js` (linha 51) chama `applyProfile('abrupt-errors')` antes de processar o carrinho. Em `src/utils/performance.js` (linhas 8 e 10), ao passar de `10 req/s` globais, a chance de retornar `HTTP 503 ("Falha temporária ao processar a solicitação")` sobe de `0%` para `90%`. No cenário fechado, isso derrubou a conclusão ponta a ponta (`business_flow_success_rate = 6,34%`).
 
 4. **`GET /orders` - Erros HTTP 503 graduais**
-   - **Métricas**: `avg=56,39 ms`, `p(95)=66,91 ms`, **erro de `49,65%`** (`360x HTTP 503` e `365x HTTP 200`).
+   - **Métricas**: `avg=55,96 ms`, `p(95)=65,02 ms`, **erro de `49,79%`** (`360x HTTP 503` e `363x HTTP 200`).
    - **Causa raiz**: `src/app.js` (linha 52) chama `applyProfile('gradual-errors')`. Em `src/utils/performance.js` (linhas 7 e 10), a taxa de `HTTP 503` cresce conforme o RPS: `0%` (`<=30 req/s`), `15%` (`<=60 req/s`), `30%` (`<=100 req/s`) e `80%` (`>100 req/s`).
 
-**Nota sobre `POST /auth/register`**: embora dentro do SLO em `p(95)` (`296,62 ms`), o `p(99)` chegou a `402,50 ms` (`max=432,33 ms`, 2 chamadas > 400 ms em 130). Em `src/app.js` (linha 31), o cadastro usa `bcrypt.hash(password, 8)` via `bcryptjs` (JS puro) na thread principal do Node.js, enquanto o seed usa custo 4. Sob picos altos de cadastro concorrente, tende a ser o primeiro ponto de contenção de CPU fora dos perfis simulados.
+**Nota sobre `POST /auth/register`**: permaneceu dentro do SLO (`p(95)=193,85 ms`, `max=318,08 ms`), mas com latência bem superior às demais rotas saudáveis (`1–29 ms`). Em `src/app.js` (linha 31), o cadastro usa `bcrypt.hash(password, 8)` via `bcryptjs` (JS puro) na thread principal do Node.js, enquanto o seed usa custo 4. Sob picos altos de cadastro concorrente, tende a ser o primeiro ponto de contenção de CPU fora dos perfis simulados.
 
 ### 4.4 Validação com `STRICT_SLO=false`
 
